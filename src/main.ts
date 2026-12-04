@@ -7,6 +7,7 @@ import {fromArtifact,replay,seal,solve} from './artifact/run.js';
 import {fit} from './analysis/calibrate.js';
 import {frontier} from './analysis/frontier.js';
 import {identification} from './analysis/identification.js';
+import {mixedFit,extendFit} from './analysis/mixed-fit.js';
 import {reportObservations} from './analysis/observations.js';
 import {massRanges} from './support/range.js';
 import {audit} from './numeric/log-audit.js';
@@ -129,6 +130,26 @@ const methods = {
     await save(output,result);
     return {state:result.state,rank:'rank' in result?result.rank:null};
   },
+  async mixedfit(args:string[]) {
+    count(args,3,4);
+    const [input,request,output,options]=args;
+    distinguish(output,input,request,options);
+    const result=mixedFit(readProblem(await read(input)),readRules(await optional(options)),await read(request));
+    await save(output,result);
+    return {state:result.state,effectiveRank:result.effectiveRank,
+      parameters:result.parameters.length,observations:result.observations};
+  },
+  async extend(args:string[]) {
+    count(args,4,5);
+    const [input,baseRequest,addedRequest,output,options]=args;
+    distinguish(output,input,baseRequest,addedRequest,options);
+    const problem=readProblem(await read(input));
+    const result=extendFit(problem,readRules(await optional(options)),
+      await read(baseRequest),await read(addedRequest));
+    await save(output,result);
+    return {state:result.after.state,lifted:result.lifted.length,
+      brokenNulls:result.brokenNullDirections.length,updateMagnitude:result.updateMagnitude};
+  },
   async audit(args:string[]) {
     count(args,2,4);
     const [input,output,options,previous]=args;
@@ -196,6 +217,8 @@ const help=[
   'frontier PROBLEM REQUEST OUTPUT [RULES]',
   'observations PROBLEM REQUEST OUTPUT [RULES]',
   'identify PROBLEM REQUEST OUTPUT [RULES]',
+  'mixedfit PROBLEM REQUEST OUTPUT [RULES]',
+  'extend PROBLEM BASE_REQUEST ADDED_REQUEST OUTPUT [RULES]',
   'audit PROBLEM OUTPUT [RULES] [CHECKPOINT]',
   'price PROBLEM REQUEST OUTPUT [RULES]',
   'trace PROBLEM REQUEST OUTPUT [RULES]',

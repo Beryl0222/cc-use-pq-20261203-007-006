@@ -1,0 +1,23 @@
+{
+  "probes": [
+    {
+      "name": "m1",
+      "arcs": ["ax"],
+      "measured": 0.9,
+      "variance": 0.01,
+      "meter": "M1",
+      "driftSources": ["common-drift"]
+    },
+    {
+      "name": "m2",
+      "arcs": ["by"],
+      "measured": 0.8,
+      "variance": 0.01,
+      "meter": "M2",
+      "driftSources": ["common-drift"]
+    }
+  ],
+  "driftVariance": 1,
+  "meterVariance": 0,
+  "priorVariance": 4
+}

@@ -9,12 +9,15 @@ export interface Probe {
   arcs:string[];
   measured:number|null;
   variance:number;
+  meter:string;
+  driftSources:string[];
+  evidence:string|null;
 }
 
 export function probes(problem:Problem,raw:unknown):Probe[] {
   const known=new Set(problem.arcs.map(e=>e.id));
   return distinct(list(raw,1,200,'业务读数',value=>{
-    const d=record(value,['name','arcs','measured','variance'],[],'业务读数');
+    const d=record(value,['name','arcs','measured','variance'],['meter','driftSources','evidence'],'业务读数');
     const arcs=distinct(list(d.arcs,1,30000,'读数覆盖连接',v=>id(v,'连接')),v=>v,'同一读数');
     need(arcs.every(e=>known.has(e)),'读数涉及未登记连接');
     return {
@@ -22,8 +25,41 @@ export function probes(problem:Problem,raw:unknown):Probe[] {
       arcs,
       measured:d.measured===null?null:quantity(d.measured,0,1e9,'实测量'),
       variance:quantity(d.variance,1e-10,1e12,'读数方差'),
+      meter:d.meter===undefined?id(d.name,'计量器'):id(d.meter,'计量器'),
+      driftSources:d.driftSources===undefined?[]:
+        distinct(list(d.driftSources,0,20,'漂移来源',v=>id(v,'漂移来源')),v=>v,'漂移来源'),
+      evidence:d.evidence===undefined?null:id(d.evidence,'抄表证据'),
     };
   }),p=>p.name,'读数');
+}
+
+export interface DuplicateGroup {
+  evidence:string;
+  members:string[];
+  canonical:string;
+}
+
+// 同一批货在两处被两台表记下，但两份抄表若指向同一抄表证据（同一读数），
+// 它们不是两个独立证据。这里按证据键归并，并核对归并成员的范围与实测量一致。
+export function duplicateGroups(selected:Probe[]):DuplicateGroup[] {
+  const groups=new Map<string,Probe[]>();
+  for (const p of selected) {
+    if (p.evidence===null) continue;
+    const members=groups.get(p.evidence)??[];
+    members.push(p);
+    groups.set(p.evidence,members);
+  }
+  const out:DuplicateGroup[]=[];
+  for (const [evidence,members] of groups) {
+    const scope=members[0].arcs.slice().sort();
+    for (const p of members) {
+      need(p.arcs.slice().sort().join('|')===scope.join('|'),'同一抄表证据覆盖的连接不一致：'+evidence);
+      need(p.measured===members[0].measured,'同一抄表证据的实测量不一致：'+evidence);
+    }
+    const ordered=members.map(p=>p.name).sort();
+    out.push({evidence,members:ordered,canonical:ordered[0]});
+  }
+  return out.sort((a,b)=>a.evidence<b.evidence?-1:1);
 }
 
 function overlap(arcs:string[], weights:Map<string,string[]>) {

@@ -19,6 +19,15 @@ npm run acceptance
 
 `rules` 可提供 `sweeps`、`tolerance`、`visits`、`checkEvery`。一次双侧扫描计四遍数值边访问，包括计算各侧对数和的最大值与指数累加。一项边量核对计一遍。结构预检、报告汇总和参数校对无需占用此数值预算；一般规模受输入上限约束。`checkpoint RUN OUTPUT` 导出断点，请把生成的文件作为下一次 `solve` 的第四个参数，同时提供新运行选项。断点只属于完全相同的边际、允许连接、代价和温度。
 
+混合读数的三情形演示（公共漂移、读数缺报、补独立计量器）使用同一基础货量算例 `examples/meters.json`：
+
+```sh
+npm run build
+node dist/examples/meter-demo.js
+npm start -- mixedfit examples/meters.json examples/mixed-base.json /tmp/mixed.json
+npm start -- extend examples/meters.json examples/mixed-base.json examples/mixed-independent.json /tmp/extend.json
+```
+
 ## 分析与核对
 
 - `compare` 比较两个已验算的分配制品。连接编号相同但两端变化时单列。
@@ -26,7 +35,9 @@ npm run acceptance
 - `direction` 比较成本方向解析结果、有限差分与转置内积。接收 `costDirection` 及可选的 `seed`、`step`、`solve`、`linear`。
 - `adjoint` 接收 `seed` 及可选的 `solve`、`linear`，返回连接及特征方向。被约束抵消的公共特征方向为零。
 - `fit` 接收 `observations` 数组，每项含 `arc`、`value`、`weight`，可同时指定系数界限、正则、步长和求解次数。断点可以继续迭代。更改观测或者代价基线后重新拟合。
-- `observations` 和 `identify` 接收 `probes`，每条有 `name`、`arcs`、`measured`、`variance`。读数可以缺省成 `null`。共同边的读数在偏差报告中单列，辨识以给定有效观测额外报告局部雅可比的秩。
+- `observations` 和 `identify` 接收 `probes`，每条有 `name`、`arcs`、`measured`、`variance`。读数可以缺省成 `null`。共同边的读数在偏差报告中单列，辨识以给定有效观测额外报告局部雅可比的秩。探针可选 `meter`（计量器，缺省取读数名）、`driftSources`（共享漂移来源）、`evidence`（抄表证据键）。
+- `mixedfit` 把带来源及误差关系的混合读数接入代价拟合。读数协方差为各表独立噪声加上共享来源（公共漂移、同表零漂）的方差外积，按白化后的增广设计做高斯-马尔可夫/贝叶斯拟合，参数为代价特征、公共漂移源与仪器零漂。同一 `evidence` 的多份抄表先核对范围与实测量，再归并成一份证据，不重复计数；`measured` 为 `null` 的读数缺报并单列。报告给出数据信息秩、零空间方向、偏差不可区分来源、可验证的线性组合（后验方差降到先验一半以下）、后验均值与标准差，以及数据梯度在信息行空间和零空间上的分解。共同偏差与某项代价在已有读数中效果相同时，该系数标为未核定，不以数值最优冒充核定。
+- `extend` 在同一基础货量上比较补入计量器前后的两次 `mixedfit`：列出新被核定的参数、被打破的零空间方向及其获得的信息、新跨过验证阈值的线性组合和后验更新方向。新表若仍经过同一共享来源且方向重合，则不解除任何限制。
 - `price` 对照不带熵的最小运输代价，核对温度变化的边量响应。`trace` 接受 `low`、`high`、`points`。
 - `closures` 接收若干带名称的断边组，分别从相同的未执行计划重新求解。`frontier` 批量比较参数；`select` 对每组结果应用调用方的上下界后保留互不压倒的候选。
 - `batch` 在一次可控预算下顺次处理多个独立算例。用 `npm start -- help` 查看所有参数。

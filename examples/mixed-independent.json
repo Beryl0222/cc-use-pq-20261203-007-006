@@ -1,0 +1,12 @@
+{
+  "probes": [
+    {
+      "name": "m3",
+      "arcs": ["ay"],
+      "measured": 0.7,
+      "variance": 0.01,
+      "meter": "M3",
+      "driftSources": []
+    }
+  ]
+}
